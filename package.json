@@ -45,7 +45,7 @@
   "author": "Jarle Fagerheim <jarle@fagerbua.no>",
   "license": "MIT",
   "devDependencies": {
-    "@types/node": "26.6.6",
+    "@types/node": "26.6.11",
     "mockdate": "3.0.5",
     "prettier": "3.10.1",
     "timezone-mock": "1.4.3",
