@@ -51,18 +51,33 @@ describe('Norwegian ID number validation', () => {
     }
   });
 
-  it('does not accept D numbers from future', () => {
-    // born in 2063
-    expect(isValidCheckDigits('71106177273')).toBeTruthy();
-    expect(NorwegianId('71106177273').isDNumber()).toBeFalsy();
+  it.each([
+    ['71106177273', 1961],
+    ['71019762194', 1997],
+    ['71019799918', 1997],
+    ['60101010085', 1910], // Issue #30
+    ['41015859952', 1858],
+    ['41013919966', 1939],
+    // Skatteetaten examples with the synthetic month offset removed and checksums recalculated.
+    ['41014061078', 1940],
+    ['41014065685', 1940],
+    ['41014075648', 1940],
+    ['41010021861', 2000],
+    ['41010025026', 2000],
+    ['41010034467', 2000],
+  ] as const)('uses the D-number allocation table for %s', (number, year) => {
+    const id = NorwegianId(number);
+    expect(id.isDNumber()).toBe(true);
+    expect(id.birthDate()?.getFullYear()).toBe(year);
+  });
 
-    // born in 2097
-    expect(isValidCheckDigits('71019762194')).toBeTruthy();
-    expect(NorwegianId('71019762194').isDNumber()).toBeFalsy();
-
-    // born in 2097
-    expect(isValidCheckDigits('71019799918')).toBeTruthy();
-    expect(NorwegianId('71019799918').isDNumber()).toBeFalsy();
+  it('validates D numbers independently of the allocation table', () => {
+    const id = NorwegianId('41015759931');
+    expect(id.isDNumber()).toBe(true);
+    expect(id.birthDate()).toBeUndefined();
+    expect(id.age()).toBeUndefined();
+    expect(validateNorwegianIdNumber('71049950041')).toBe(false);
+    expect(validateNorwegianIdNumber('69029912386')).toBe(false);
   });
 
   it('does not accept non D numbers when checking for D number', () => {
@@ -90,8 +105,11 @@ describe('Norwegian ID number validation', () => {
       expect(validateNorwegianIdNumber(number)).toBeTruthy();
     }
 
-    // Testpasient 6 - D-number is invalid
-    expect(validateNorwegianIdNumber('70019950032')).toBeFalsy();
+    // Testpasient 6 (issue #33)
+    expect(NorwegianId('70019950032').birthDate()).toEqual(
+      new Date(1899, 0, 30),
+    );
+    expect(validateNorwegianIdNumber('70019950031')).toBeFalsy();
   });
 });
 
@@ -103,9 +121,21 @@ describe('A Norwegian person number (last 5 digits of ID number)', () => {
     resetDate();
   });
 
-  it('D numbers belongs to persons in the 2000s if the individual numbers are in the [500, 1000) range', () => {
+  it('estimates ages for D numbers issued for people born in the 2000s', () => {
     expect(possibleAgeOfPersonWithIdNumber('71010073132')).toBe(17);
     expect(possibleAgeOfPersonWithIdNumber('50101099943')).toBe(6);
+  });
+
+  it('validates a D number without returning a future birth date', () => {
+    setDate(new Date(2038, 11, 31, 23, 59, 59));
+    const id = NorwegianId('41013920182');
+    expect(id.isDNumber()).toBe(true);
+    expect(id.birthDate()).toBeUndefined();
+    expect(id.age()).toBeUndefined();
+
+    setDate(new Date(2039, 0, 1));
+    expect(id.birthDate()).toEqual(new Date(2039, 0, 1));
+    expect(id.age()).toBe(0);
   });
 
   it('belongs to a person born in the 1900s if the three first digits are in the [0, 500) range', () => {
