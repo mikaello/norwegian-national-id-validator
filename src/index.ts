@@ -52,6 +52,7 @@ export type NorwegianIdObject = {
  * @param idNumber norwegian social security number
  */
 export const NorwegianId = (idNumber: string): NorwegianIdObject => {
+  idNumber = idNumber.trim();
   const valid = validateNorwegianIdNumber(idNumber);
 
   return {

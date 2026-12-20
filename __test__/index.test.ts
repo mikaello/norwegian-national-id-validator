@@ -169,6 +169,16 @@ describe('A Norwegian person number (last 5 digits of ID number)', () => {
     }
   });
 
+  it('trims whitespace before interpreting an ID number', () => {
+    const id = NorwegianId(' 67047000642 ');
+    expect(id.idNumber).toBe('67047000642');
+    expect(id.isValid()).toBe(true);
+    expect(id.isDNumber()).toBe(true);
+    expect(id.isBirthNumber()).toBe(false);
+    expect(id.birthDate()).toEqual(new Date(1970, 3, 27));
+    expect(id.age()).toBe(47);
+  });
+
   it('is male if third digit in the person number is odd', () => {
     expect(getGender('03119849925')).toEqual(Gender.Male);
   });
