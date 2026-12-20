@@ -2,7 +2,7 @@
 
 # Enumeration: Gender
 
-Birth numbers, D-number and H-number contains information about gender
+Gender inferred from legacy birth numbers, legacy D-numbers or H-numbers.
 
 ## Table of contents
 

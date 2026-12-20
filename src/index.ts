@@ -1,3 +1,6 @@
+/** Extended mode accepts both checksum schemes for birth numbers and D-numbers. */
+export type ValidationMode = 'legacy' | 'extended';
+
 export type NorwegianIdObject = {
   /** The ID this object was created with */
   idNumber: string;
@@ -50,13 +53,14 @@ export type NorwegianIdObject = {
  * const valid = NorwegianId('0000000000');
  * ```
  * @param idNumber norwegian social security number
+ * @param mode Use 'extended' for birth numbers and D-numbers that may be assigned from 2032.
  */
 export const NorwegianId = (
   idNumber: string,
-  series?: '2032',
+  mode: ValidationMode = 'legacy',
 ): NorwegianIdObject => {
   idNumber = idNumber.trim();
-  const valid = validateNorwegianIdNumber(idNumber, series);
+  const valid = validateNorwegianIdNumber(idNumber, mode);
 
   return {
     idNumber,
@@ -70,11 +74,12 @@ export const NorwegianId = (
     isHNumber: () => valid && idNumberType(idNumber) == IDNumberType.HNumber,
 
     isFhNumber: () => valid && idNumberType(idNumber) == IDNumberType.FHNumber,
-    isMale: () => valid && getGender(idNumber, series) == Gender.Male,
-    isFemale: () => valid && getGender(idNumber, series) == Gender.Female,
-    age: () => possibleAgeOfPersonWithIdNumber(idNumber, series),
+    isMale: () => valid && getGender(idNumber, mode) == Gender.Male,
+    isFemale: () => valid && getGender(idNumber, mode) == Gender.Female,
+    age: () =>
+      valid ? possibleAgeOfPersonWithIdNumber(idNumber, mode) : undefined,
     birthDate: () =>
-      (valid && possibleBirthDateOfIdNumber(idNumber, series)) || undefined,
+      valid ? possibleBirthDateOfIdNumber(idNumber, mode) : undefined,
   };
 };
 
@@ -156,7 +161,7 @@ export enum IDNumberType {
 }
 
 /**
- * Birth numbers, D-number and H-number contains information about gender
+ * Gender inferred from legacy birth numbers, legacy D-numbers or H-numbers.
  */
 export enum Gender {
   /** If the third last digit in the ID number is odd, it is a male */
@@ -173,25 +178,25 @@ export enum Gender {
  * const valid = validateNorwegianIdNumber(0000000000);
  * ```
  * @param idNumber social security number
+ * @param mode Defaults to 'legacy'. Use 'extended' to accept both checksum schemes.
  * @returns `true` for valid, and `false` for invalid ID number.
  */
 export function validateNorwegianIdNumber(
   idNumber: string,
-  series?: '2032',
+  mode: ValidationMode = 'legacy',
 ): boolean {
   const trimmed = idNumber.trim();
-  const format = checkDigitFormat(trimmed, series);
-  if (!format) return false;
+  if (!isValidCheckDigits(trimmed, mode)) return false;
   const type = idNumberType(trimmed);
   if (type === IDNumberType.FHNumber) return true;
   if (type === IDNumberType.DNumber) {
     // Check the calendar independently of the century, allowing 29 February 00.
     return calendarDate(normalizeDNumber(trimmed), '20') !== undefined;
   }
-  if (format === '2032') {
+  if (usesExtendedRules(type, mode)) {
     return calendarDate(trimmed, '20') !== undefined;
   }
-  return possibleAgesOfPersonWithIdNumber(trimmed).length > 0;
+  return legacyBirthDate(trimmed, type) !== undefined;
 }
 
 /**
@@ -200,9 +205,9 @@ export function validateNorwegianIdNumber(
  */
 export function possibleAgesOfPersonWithIdNumber(
   elevenDigits: string,
-  series?: '2032',
+  mode: ValidationMode = 'legacy',
 ): number[] {
-  const possibleAge = possibleAgeOfPersonWithIdNumber(elevenDigits, series);
+  const possibleAge = possibleAgeOfPersonWithIdNumber(elevenDigits, mode);
   return possibleAge == null ? [] : [possibleAge];
 }
 
@@ -213,9 +218,9 @@ export function possibleAgesOfPersonWithIdNumber(
  */
 export function possibleAgeOfPersonWithIdNumber(
   elevenDigits: string,
-  series?: '2032',
+  mode: ValidationMode = 'legacy',
 ): number | undefined {
-  const birthDate = possibleBirthDateOfIdNumber(elevenDigits, series);
+  const birthDate = possibleBirthDateOfIdNumber(elevenDigits, mode);
   if (birthDate == null) {
     return undefined;
   }
@@ -223,18 +228,16 @@ export function possibleAgeOfPersonWithIdNumber(
   const years = diffYears(new Date(), birthDate);
   return years >= 0 ? years : undefined;
 }
+
 /**
- * Check if idNumber contains birth date
+ * Check whether a birth date can be inferred in this mode.
  * @param elevenDigits idNumber
  */
 export function idNumberContainsBirthDate(
   elevenDigits: string,
-  series?: '2032',
+  mode: ValidationMode = 'legacy',
 ): boolean {
-  return (
-    idNumberType(elevenDigits) !== IDNumberType.FHNumber &&
-    checkDigitFormat(elevenDigits, series) !== '2032'
-  );
+  return possibleBirthDateOfIdNumber(elevenDigits, mode) !== undefined;
 }
 
 /**
@@ -243,14 +246,18 @@ export function idNumberContainsBirthDate(
  */
 export function possibleBirthDateOfIdNumber(
   elevenDigits: string,
-  series?: '2032',
+  mode: ValidationMode = 'legacy',
 ): Date | undefined {
-  if (
-    elevenDigits.length !== 11 ||
-    !idNumberContainsBirthDate(elevenDigits, series)
-  )
-    return undefined;
+  if (!isValidCheckDigits(elevenDigits, mode)) return undefined;
   const type = idNumberType(elevenDigits);
+  if (usesExtendedRules(type, mode)) return undefined;
+  return legacyBirthDate(elevenDigits, type);
+}
+
+function legacyBirthDate(
+  elevenDigits: string,
+  type: IDNumberType,
+): Date | undefined {
   switch (type) {
     case IDNumberType.BirthNumber:
       return possibleBirthDateOfBirthNumber(elevenDigits);
@@ -317,11 +324,7 @@ function normalizeDNumber(elevenDigits: string): string {
  * @see https://skatteetaten.github.io/folkeregisteret-api-dokumentasjon/utvidelse-av-d-nummerserien/
  */
 function possibleBirthDateOfDNumber(elevenDigits: string): Date | undefined {
-  const date = getBirthDate(
-    normalizeDNumber(elevenDigits),
-    IDNumberType.DNumber,
-  );
-  return date && date.getTime() <= Date.now() ? date : undefined;
+  return getBirthDate(normalizeDNumber(elevenDigits), IDNumberType.DNumber);
 }
 
 /**
@@ -354,7 +357,8 @@ function getBirthDate(
     centuryPrefix = '19';
   }
 
-  return calendarDate(elevenDigitsWithDDMMYY, centuryPrefix);
+  const date = calendarDate(elevenDigitsWithDDMMYY, centuryPrefix);
+  return date && date.getTime() <= Date.now() ? date : undefined;
 }
 
 /** Returns the date for the given century, or undefined if invalid. */
@@ -376,56 +380,50 @@ function calendarDate(
   return birthDate;
 }
 
+// A zero first remainder is valid in both series and cannot identify the series.
+function usesExtendedRules(type: IDNumberType, mode: ValidationMode): boolean {
+  return (
+    mode === 'extended' &&
+    (type === IDNumberType.BirthNumber || type === IDNumberType.DNumber)
+  );
+}
+
 /**
+ * @see https://skatteetaten.github.io/folkeregisteret-api-dokumentasjon/nytt-fodselsnummer-fra-2032/
  * @private
  */
-export function isValidCheckDigits(elevenDigits: string): boolean {
-  return checkDigitFormat(elevenDigits) !== undefined;
-}
-
-// https://skatteetaten.github.io/folkeregisteret-api-dokumentasjon/nytt-fodselsnummer-fra-2032/
-function checkDigitFormat(
-  value: string,
-  series?: '2032',
-): 'legacy' | '2032' | undefined {
-  if (!/^\d{11}$/.test(value)) return undefined;
-  const digits = value.split('').map(Number);
+export function isValidCheckDigits(
+  elevenDigits: string,
+  mode: ValidationMode = 'legacy',
+): boolean {
+  if (!/^\d{11}$/.test(elevenDigits)) return false;
+  const digits = elevenDigits.split('').map(Number);
   const remainder = (weights: number[]) =>
     weights.reduce((sum, weight, i) => sum + weight * digits[i], 0) % 11;
-  if (remainder([5, 4, 3, 2, 7, 6, 5, 4, 3, 2, 1]) !== 0) return undefined;
   const first = remainder([3, 7, 6, 1, 8, 9, 4, 5, 2, 1]);
-  if (first > 3) return undefined;
-  const type = idNumberType(value);
-  if (type === IDNumberType.HNumber || type === IDNumberType.FHNumber) {
-    return first === 0 ? 'legacy' : undefined;
-  }
-  // Both series allow zero. Preserve legacy behaviour unless issuance is known.
-  return first === 0 && series !== '2032' ? 'legacy' : '2032';
+  const second = remainder([5, 4, 3, 2, 7, 6, 5, 4, 3, 2, 1]);
+  const maxFirst = usesExtendedRules(idNumberType(elevenDigits), mode) ? 3 : 0;
+  return first <= maxFirst && second === 0;
 }
 
 /**
- * Returns the gender based of ID number. Returns `undefined` when no gender
- * information is available.
+ * Returns the inferred gender, or `undefined` for invalid IDs, FH numbers
+ * and birth numbers or D-numbers checked in extended mode.
  * @param elevenDigits ID number
  */
 export function getGender(
   elevenDigits: string,
-  series?: '2032',
+  mode: ValidationMode = 'legacy',
 ): Gender | undefined {
-  if (elevenDigits.length != 11) {
-    return undefined;
-  } else if (
-    checkDigitFormat(elevenDigits, series) === '2032' ||
-    idNumberType(elevenDigits) === IDNumberType.FHNumber
+  const type = idNumberType(elevenDigits);
+  if (
+    elevenDigits.length !== 11 ||
+    type === IDNumberType.FHNumber ||
+    usesExtendedRules(type, mode) ||
+    !validateNorwegianIdNumber(elevenDigits, mode)
   ) {
     return undefined;
   }
 
-  const isFemale = Number(elevenDigits.charAt(8)) % 2 == 0;
-
-  if (isFemale) {
-    return Gender.Female;
-  } else {
-    return Gender.Male;
-  }
+  return Number(elevenDigits[8]) % 2 === 0 ? Gender.Female : Gender.Male;
 }

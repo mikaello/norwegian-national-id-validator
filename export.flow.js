@@ -4,6 +4,8 @@
  * Flowgen v1.10.0
  */
 
+export type ValidationMode = 'legacy' | 'extended';
+
 /**
  * Object-oriented API for Norwegian National ID Validator
  * @example ```javascript
@@ -13,7 +15,22 @@
  * ```
  * @param idNumber norwegian social security number
  */
-declare export var NorwegianId: any; // /* NO PRINT IMPLEMENTED: ArrowFunction */ any
+declare export function NorwegianId(
+  idNumber: string,
+  mode?: ValidationMode
+): {
+  idNumber: string,
+  isValid: () => boolean,
+  isBirthNumber: () => boolean,
+  isDNumber: () => boolean,
+  isHNumber: () => boolean,
+  isFhNumber: () => boolean,
+  isMale: () => boolean,
+  isFemale: () => boolean,
+  age: () => number | void,
+  birthDate: () => Date | void
+};
+
 /**
  * Calculated the difference betweeen two dates.
  * @param startDate Date instance
@@ -48,7 +65,7 @@ declare export var IDNumberType: {|
 |};
 
 /**
- * Birth numbers, D-number and H-number contains information about gender
+ * Gender inferred from legacy birth numbers, legacy D-numbers or H-numbers.
  */
 
 declare export var Gender: {|
@@ -65,14 +82,18 @@ declare export var Gender: {|
  * @param idNumber social security number
  * @returns `true` for valid, and `false` for invalid ID-number.
  */
-declare export function validateNorwegianIdNumber(idNumber: string, series?: '2032'): boolean;
+declare export function validateNorwegianIdNumber(
+  idNumber: string,
+  mode?: ValidationMode
+): boolean;
 
 /**
  * Find possible age of person based of IDNumber
  * @param elevenDigits Identification number
  */
 declare export function possibleAgesOfPersonWithIdNumber(
-  elevenDigits: string, series?: '2032'
+  elevenDigits: string,
+  mode?: ValidationMode
 ): number[];
 
 /**
@@ -81,7 +102,8 @@ declare export function possibleAgesOfPersonWithIdNumber(
  * @param elevenDigits Identification number
  */
 declare export function possibleAgeOfPersonWithIdNumber(
-  elevenDigits: string, series?: '2032'
+  elevenDigits: string,
+  mode?: ValidationMode
 ): number | void;
 
 /**
@@ -89,14 +111,18 @@ declare export function possibleAgeOfPersonWithIdNumber(
  * @param elevenDigits idNumber
  */
 declare export function idNumberContainsBirthDate(
-  elevenDigits: string, series?: '2032'
+  elevenDigits: string,
+  mode?: ValidationMode
 ): boolean;
 
 /**
  * Get possible birth date from IdNumber
  * @param elevenDigits IdNumber
  */
-declare function possibleBirthDateOfIdNumber(elevenDigits: string, series?: '2032'): Date | void;
+declare export function possibleBirthDateOfIdNumber(
+  elevenDigits: string,
+  mode?: ValidationMode
+): Date | void;
 
 /**
  * Get the ID number kind/type. This function does not validate, so
@@ -141,12 +167,16 @@ declare function getBirthDate(elevenDigitsWithDDMMYY: string): Date | void;
 /**
  * @private
  */
-declare function isValidCheckDigits(elevenDigits: string): boolean;
+declare export function isValidCheckDigits(
+  elevenDigits: string,
+  mode?: ValidationMode
+): boolean;
 
 /**
  * Returns the gender based of id number
  * @param elevenDigits id number
  */
 declare export function getGender(
-  elevenDigits: string, series?: '2032'
+  elevenDigits: string,
+  mode?: ValidationMode
 ): $Values<typeof Gender> | void;

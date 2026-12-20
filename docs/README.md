@@ -24,9 +24,14 @@ norwegian-national-id-validator
 
 ## Functions
 
+The optional `mode` argument accepts [`'legacy'` (default) or `'extended'`](../README.md#validation-modes).
+For birth numbers and D-numbers, extended mode accepts both checksum schemes
+and disables birth date, age and gender inference. H and FH numbers keep their
+existing rules.
+
 ### NorwegianId
 
-▸ `Const` **NorwegianId**(`idNumber`): `Object`
+▸ `Const` **NorwegianId**(`idNumber`, `mode?`): `Object`
 
 Object-oriented API for Norwegian National ID Validator
 
@@ -42,6 +47,7 @@ const valid = NorwegianId('0000000000');
 | Name | Type | Description |
 | :------ | :------ | :------ |
 | `idNumber` | `string` | norwegian social security number |
+| `mode?` | `ValidationMode` | Defaults to `'legacy'` |
 
 #### Returns
 
@@ -83,7 +89,7 @@ ___
 
 ### getGender
 
-▸ **getGender**(`elevenDigits`): [`Gender`](enums/Gender.md) \| `undefined`
+▸ **getGender**(`elevenDigits`, `mode?`): [`Gender`](enums/Gender.md) \| `undefined`
 
 Returns the gender based of ID number. Returns `undefined` when no gender
 information is available.
@@ -93,6 +99,7 @@ information is available.
 | Name | Type | Description |
 | :------ | :------ | :------ |
 | `elevenDigits` | `string` | ID number |
+| `mode?` | `ValidationMode` | Defaults to `'legacy'` |
 
 #### Returns
 
@@ -102,15 +109,16 @@ ___
 
 ### idNumberContainsBirthDate
 
-▸ **idNumberContainsBirthDate**(`elevenDigits`): `boolean`
+▸ **idNumberContainsBirthDate**(`elevenDigits`, `mode?`): `boolean`
 
-Check if idNumber contains birth date
+Check whether a birth date can be inferred in this mode.
 
 #### Parameters
 
 | Name | Type | Description |
 | :------ | :------ | :------ |
 | `elevenDigits` | `string` | idNumber |
+| `mode?` | `ValidationMode` | Defaults to `'legacy'` |
 
 #### Returns
 
@@ -120,13 +128,14 @@ ___
 
 ### isValidCheckDigits
 
-▸ `Private` **isValidCheckDigits**(`elevenDigits`): `boolean`
+▸ `Private` **isValidCheckDigits**(`elevenDigits`, `mode?`): `boolean`
 
 #### Parameters
 
 | Name | Type |
 | :------ | :------ |
 | `elevenDigits` | `string` |
+| `mode?` | `ValidationMode` |
 
 #### Returns
 
@@ -157,7 +166,7 @@ ___
 
 ### possibleAgeOfPersonWithIdNumber
 
-▸ **possibleAgeOfPersonWithIdNumber**(`elevenDigits`): `number` \| `undefined`
+▸ **possibleAgeOfPersonWithIdNumber**(`elevenDigits`, `mode?`): `number` \| `undefined`
 
 Returns the age of a person with given Norwegian national identity number.
 Returns `undefined` when birth date could not be determined (e.g. for FH-numbers and invalid ID-numbers).
@@ -167,6 +176,7 @@ Returns `undefined` when birth date could not be determined (e.g. for FH-numbers
 | Name | Type | Description |
 | :------ | :------ | :------ |
 | `elevenDigits` | `string` | Identification number |
+| `mode?` | `ValidationMode` | Defaults to `'legacy'` |
 
 #### Returns
 
@@ -176,7 +186,7 @@ ___
 
 ### possibleAgesOfPersonWithIdNumber
 
-▸ **possibleAgesOfPersonWithIdNumber**(`elevenDigits`): `number`[]
+▸ **possibleAgesOfPersonWithIdNumber**(`elevenDigits`, `mode?`): `number`[]
 
 Find possible age of person based of ID number
 
@@ -185,6 +195,7 @@ Find possible age of person based of ID number
 | Name | Type | Description |
 | :------ | :------ | :------ |
 | `elevenDigits` | `string` | Identification number |
+| `mode?` | `ValidationMode` | Defaults to `'legacy'` |
 
 #### Returns
 
@@ -194,7 +205,7 @@ ___
 
 ### validateNorwegianIdNumber
 
-▸ **validateNorwegianIdNumber**(`idNumber`): `boolean`
+▸ **validateNorwegianIdNumber**(`idNumber`, `mode?`): `boolean`
 
 Checks if the given value is a valid Norwegian national identity number.
 
@@ -209,6 +220,7 @@ const valid = validateNorwegianIdNumber(0000000000);
 | Name | Type | Description |
 | :------ | :------ | :------ |
 | `idNumber` | `string` | social security number |
+| `mode?` | `ValidationMode` | Defaults to `'legacy'` |
 
 #### Returns
 
@@ -220,7 +232,7 @@ ___
 
 ### possibleBirthDateOfIdNumber
 
-▸ **possibleBirthDateOfIdNumber**(`elevenDigits`): `Date` \| `undefined`
+▸ **possibleBirthDateOfIdNumber**(`elevenDigits`, `mode?`): `Date` \| `undefined`
 
 Returns the birth date of a person with the given Norwegian national identity number as Date object. Returns `undefined` when birth date could not be determined (e.g. for FH-numbers and invalid ID-numbers).
 
@@ -229,6 +241,7 @@ Returns the birth date of a person with the given Norwegian national identity nu
 | Name | Type | Description |
 | :------ | :------ | :------ |
 | `elevenDigits` | `string` | Identification number |
+| `mode?` | `ValidationMode` | Defaults to `'legacy'` |
 
 #### Returns
 

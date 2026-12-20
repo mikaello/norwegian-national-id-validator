@@ -19,28 +19,36 @@ npm install norwegian-national-id-validator
 
 This package exports a functional and object-oriented API for your convenience.
 
-### Birth numbers and D-numbers issued from 2032
+### Validation modes
 
-The validator accepts [Skatteetaten’s 2032 check digits](https://skatteetaten.github.io/folkeregisteret-api-dokumentasjon/nytt-fodselsnummer-fra-2032/)
-alongside existing numbers. H and FH numbers keep their original checks.
+The optional second argument to `NorwegianId` and the functional ID helpers
+selects a validation mode. The default stays the same regardless of the date.
 
-A first check remainder of 1, 2 or 3 identifies the new series. A remainder of
-0 is valid in both series. By default the library applies the old rules to
-that case for compatibility, which can give an incorrect age or gender or
-reject a new number. When the assignment is known to be from 2032 onwards,
-pass `'2032'` as the second argument, regardless of the person's birth year.
+- `'legacy'` (default) requires a first check remainder of 0 and retains
+  birth date, age and gender estimates for valid IDs where available.
+- `'extended'` accepts both existing and [2032 birth numbers and D-numbers](https://skatteetaten.github.io/folkeregisteret-api-dokumentasjon/nytt-fodselsnummer-fra-2032/).
+  The first remainder may be 0, 1, 2 or 3. The second must still be 0.
+
+Both series can have a first remainder of 0. If an ID may have been assigned
+from 2032 onwards, use `'extended'` even for people born before 2032.
+This mode uses 20YY only to check the calendar date. For birth numbers and
+D-numbers it returns `undefined` for birth date, age and gender, and `false`
+for both gender predicates. Obtain these details separately from the population
+register. H and FH numbers keep their existing rules in both modes.
 
 ```js
-const id = NorwegianId('01019912368', '2032');
+import {
+  NorwegianId,
+  validateNorwegianIdNumber,
+} from 'norwegian-national-id-validator';
+
+validateNorwegianIdNumber('30108299939'); // false
+validateNorwegianIdNumber('30108299939', 'extended'); // true
+
+const id = NorwegianId('30108299920', 'extended');
 id.isValid(); // true
 id.birthDate(); // undefined
-getGender('01019912368', '2032'); // undefined
 ```
-
-The same argument works with the functional validation, birth date and age
-helpers. For the new series, validation checks the calendar using 20YY.
-Birth date, age and gender are unavailable, and both gender predicates return
-`false`. Use separate population register fields for these details.
 
 ### Object-oriented API
 
@@ -77,7 +85,7 @@ console.log(validation.birthDate());
 // => Thu Feb 29 1996 [...]
 ```
 
-For D-numbers, `birthDate()` and `age()` are estimates based on
+In legacy mode, `birthDate()` and `age()` for D-numbers are estimates based on
 [Skatteetaten’s allocation table](https://skatteetaten.github.io/folkeregisteret-api-dokumentasjon/utvidelse-av-d-nummerserien/).
 A valid D-number can fall outside the table. In that case both methods return
 `undefined`. Validation checks the calendar date and check digits independently.
@@ -112,10 +120,11 @@ Returns `undefined` when birth date could not be determined (e.g. for _FH-number
 ```js
 import { possibleAgeOfPersonWithIdNumber } from 'norwegian-national-id-validator';
 
-possibleAgeOfPersonWithIdNumber('03111590925');
+// Ages as of 18 June 2017
+possibleAgeOfPersonWithIdNumber('03111590981');
 // => 1
 
-possibleAgeOfPersonWithIdNumber('03110175225');
+possibleAgeOfPersonWithIdNumber('03110175255');
 // => 15
 ```
 

@@ -252,41 +252,77 @@ describe('does not care about current users timezone', () => {
 });
 
 describe('2032 birth and D numbers', () => {
-  it.each(['01019912376', '01019912384', '01019912392', '41019912378'])(
-    'accepts %s without inferring personal information',
+  // Skatteetaten's examples have first remainders 0 and 1 respectively.
+  it('defaults to legacy validation and inference', () => {
+    const value = '30108299920';
+    expect(NorwegianId(value).birthDate()).toEqual(new Date(1982, 9, 30));
+    expect(getGender(value, 'legacy')).toBe(Gender.Male);
+    expect(validateNorwegianIdNumber('30108299939')).toBe(false);
+    expect(NorwegianId('30108299939', 'legacy').isValid()).toBe(false);
+  });
+
+  it.each(['30108299939', '01019912384', '01019912392', '41019912378'])(
+    'only accepts the new check digits in %s in extended mode',
     (value) => {
-      const id = NorwegianId(value);
+      expect(isValidCheckDigits(value)).toBe(false);
+      expect(isValidCheckDigits(value, 'legacy')).toBe(false);
+      expect(isValidCheckDigits(value, 'extended')).toBe(true);
+      expect(validateNorwegianIdNumber(value)).toBe(false);
+      expect(validateNorwegianIdNumber(value, 'extended')).toBe(true);
+    },
+  );
+
+  it.each(['30108299920', '30108299939', '41019912351', '41019912378'])(
+    'validates %s without inferring personal information in extended mode',
+    (value) => {
+      const id = NorwegianId(value, 'extended');
       expect(id.isValid()).toBe(true);
       expect(id.isDNumber()).toBe(value.startsWith('4'));
-      expect(id.isBirthNumber()).toBe(value.startsWith('0'));
+      expect(id.isBirthNumber()).toBe(value.startsWith('3'));
       expect(id.isMale()).toBe(false);
       expect(id.isFemale()).toBe(false);
       expect(id.birthDate()).toBeUndefined();
       expect(id.age()).toBeUndefined();
-      expect(getGender(value)).toBeUndefined();
-      expect(idNumberContainsBirthDate(value)).toBe(false);
-      expect(possibleAgesOfPersonWithIdNumber(value)).toEqual([]);
+      expect(getGender(value, 'extended')).toBeUndefined();
+      expect(idNumberContainsBirthDate(value, 'extended')).toBe(false);
+      expect(possibleBirthDateOfIdNumber(value, 'extended')).toBeUndefined();
+      expect(
+        possibleAgeOfPersonWithIdNumber(value, 'extended'),
+      ).toBeUndefined();
+      expect(possibleAgesOfPersonWithIdNumber(value, 'extended')).toEqual([]);
     },
   );
 
-  it('allows known 2032 assignments with a zero first remainder', () => {
-    const value = '01019912368';
-    expect(NorwegianId(value).isMale()).toBe(true);
-    const id = NorwegianId(value, '2032');
-    expect(id.isBirthNumber()).toBe(true);
-    expect(id.isMale()).toBe(false);
-    expect(id.birthDate()).toBeUndefined();
-    expect(id.age()).toBeUndefined();
-    expect(getGender(value, '2032')).toBeUndefined();
-    expect(possibleBirthDateOfIdNumber(value, '2032')).toBeUndefined();
-    expect(validateNorwegianIdNumber('41019912351', '2032')).toBe(true);
+  it('checks calendar dates without inferring a century', () => {
+    // A zero remainder allows both schemes. 29 February exists in 2000 but not 1900.
+    expect(isValidCheckDigits('29020012380')).toBe(true);
+    expect(validateNorwegianIdNumber('29020012380')).toBe(false);
+    expect(validateNorwegianIdNumber('29020012380', 'extended')).toBe(true);
+    expect(validateNorwegianIdNumber('29020012399', 'extended')).toBe(true);
+    expect(validateNorwegianIdNumber('24088951502', 'extended')).toBe(true);
+    expect(validateNorwegianIdNumber('69029912394', 'extended')).toBe(false);
+    expect(validateNorwegianIdNumber('31049912369', 'extended')).toBe(false);
   });
 
-  it('checks calendar dates without inferring a century', () => {
-    expect(validateNorwegianIdNumber('29020012399')).toBe(true);
-    expect(validateNorwegianIdNumber('24088951502')).toBe(true);
-    expect(validateNorwegianIdNumber('69029912394')).toBe(false);
-    expect(validateNorwegianIdNumber('31049912369')).toBe(false);
+  it.each(['legacy', 'extended'] as const)(
+    'omits personal information for invalid IDs in %s mode',
+    (mode) => {
+      for (const value of ['01019912377', '70019950031', '29029900157']) {
+        const id = NorwegianId(value, mode);
+        expect(id.isValid()).toBe(false);
+        expect(id.age()).toBeUndefined();
+        expect(id.birthDate()).toBeUndefined();
+        expect(getGender(value, mode)).toBeUndefined();
+        expect(possibleBirthDateOfIdNumber(value, mode)).toBeUndefined();
+        expect(possibleAgesOfPersonWithIdNumber(value, mode)).toEqual([]);
+      }
+    },
+  );
+
+  it('keeps H and FH numbers on their original rules', () => {
+    expect(NorwegianId('01415612385', 'extended').isHNumber()).toBe(true);
+    expect(getGender('01415612385', 'extended')).toBe(Gender.Male);
+    expect(NorwegianId('81234567802', 'extended').isFhNumber()).toBe(true);
   });
 
   it.each([
@@ -294,8 +330,8 @@ describe('2032 birth and D numbers', () => {
     '01019912377', // wrong second check digit
     '01415612393', // H number
     '81234567810', // FH number
-  ])('rejects %s', (value) => {
-    expect(isValidCheckDigits(value)).toBe(false);
-    expect(validateNorwegianIdNumber(value, '2032')).toBe(false);
+  ])('rejects %s even in extended mode', (value) => {
+    expect(isValidCheckDigits(value, 'extended')).toBe(false);
+    expect(validateNorwegianIdNumber(value, 'extended')).toBe(false);
   });
 });
