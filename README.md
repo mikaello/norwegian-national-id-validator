@@ -89,10 +89,11 @@ Returns `undefined` when birth date could not be determined (e.g. for _FH-number
 ```js
 import { possibleAgeOfPersonWithIdNumber } from 'norwegian-national-id-validator';
 
-possibleAgeOfPersonWithIdNumber('03111590925');
+// Ages as of 18 June 2017
+possibleAgeOfPersonWithIdNumber('03111590981');
 // => 1
 
-possibleAgeOfPersonWithIdNumber('03110175225');
+possibleAgeOfPersonWithIdNumber('03110175255');
 // => 15
 ```
 

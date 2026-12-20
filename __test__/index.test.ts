@@ -11,6 +11,7 @@ import {
   Gender,
   NorwegianId,
   isValidCheckDigits,
+  possibleBirthDateOfIdNumber,
 } from '../src/index';
 
 describe('Norwegian ID number validation', () => {
@@ -43,6 +44,11 @@ describe('Norwegian ID number validation', () => {
     expect(validateNorwegianIdNumber('01415612381')).toBeFalsy();
     expect(validateNorwegianIdNumber('03119975255')).toBeFalsy();
     expect(validateNorwegianIdNumber('67047000658')).toBeFalsy();
+  });
+
+  it('omits birth date and age when the check digits are invalid', () => {
+    expect(possibleBirthDateOfIdNumber('03111590925')).toBeUndefined();
+    expect(NorwegianId('03111590925').age()).toBeUndefined();
   });
 
   it('works with D numbers', () => {

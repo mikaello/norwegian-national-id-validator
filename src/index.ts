@@ -227,7 +227,9 @@ export function idNumberContainsBirthDate(elevenDigits: string): boolean {
 export function possibleBirthDateOfIdNumber(
   elevenDigits: string,
 ): Date | undefined {
-  if (elevenDigits.length !== 11) return undefined;
+  if (elevenDigits.length !== 11 || !isValidCheckDigits(elevenDigits)) {
+    return undefined;
+  }
   const type = idNumberType(elevenDigits);
   switch (type) {
     case IDNumberType.BirthNumber:
