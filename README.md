@@ -19,6 +19,29 @@ npm install norwegian-national-id-validator
 
 This package exports a functional and object-oriented API for your convenience.
 
+### Birth numbers and D-numbers issued from 2032
+
+The validator accepts [Skatteetaten’s 2032 check digits](https://skatteetaten.github.io/folkeregisteret-api-dokumentasjon/nytt-fodselsnummer-fra-2032/)
+alongside existing numbers. H and FH numbers keep their original checks.
+
+A first check remainder of 1, 2 or 3 identifies the new series. A remainder of
+0 is valid in both series. By default the library applies the old rules to
+that case for compatibility, which can give an incorrect age or gender or
+reject a new number. When the assignment is known to be from 2032 onwards,
+pass `'2032'` as the second argument, regardless of the person's birth year.
+
+```js
+const id = NorwegianId('01019912368', '2032');
+id.isValid(); // true
+id.birthDate(); // undefined
+getGender('01019912368', '2032'); // undefined
+```
+
+The same argument works with the functional validation, birth date and age
+helpers. For the new series, validation checks the calendar using 20YY.
+Birth date, age and gender are unavailable, and both gender predicates return
+`false`. Use separate population register fields for these details.
+
 ### Object-oriented API
 
 ```js

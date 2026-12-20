@@ -51,8 +51,12 @@ export type NorwegianIdObject = {
  * ```
  * @param idNumber norwegian social security number
  */
-export const NorwegianId = (idNumber: string): NorwegianIdObject => {
-  const valid = validateNorwegianIdNumber(idNumber);
+export const NorwegianId = (
+  idNumber: string,
+  series?: '2032',
+): NorwegianIdObject => {
+  idNumber = idNumber.trim();
+  const valid = validateNorwegianIdNumber(idNumber, series);
 
   return {
     idNumber,
@@ -66,11 +70,11 @@ export const NorwegianId = (idNumber: string): NorwegianIdObject => {
     isHNumber: () => valid && idNumberType(idNumber) == IDNumberType.HNumber,
 
     isFhNumber: () => valid && idNumberType(idNumber) == IDNumberType.FHNumber,
-    isMale: () => valid && getGender(idNumber) == Gender.Male,
-    isFemale: () => valid && getGender(idNumber) == Gender.Female,
-    age: () => possibleAgeOfPersonWithIdNumber(idNumber),
+    isMale: () => valid && getGender(idNumber, series) == Gender.Male,
+    isFemale: () => valid && getGender(idNumber, series) == Gender.Female,
+    age: () => possibleAgeOfPersonWithIdNumber(idNumber, series),
     birthDate: () =>
-      (valid && possibleBirthDateOfIdNumber(idNumber)) || undefined,
+      (valid && possibleBirthDateOfIdNumber(idNumber, series)) || undefined,
   };
 };
 
@@ -171,16 +175,21 @@ export enum Gender {
  * @param idNumber social security number
  * @returns `true` for valid, and `false` for invalid ID number.
  */
-export function validateNorwegianIdNumber(idNumber: string): boolean {
+export function validateNorwegianIdNumber(
+  idNumber: string,
+  series?: '2032',
+): boolean {
   const trimmed = idNumber.trim();
-  if (isNaN(Number(trimmed))) return false;
-  if (trimmed.length !== 11) return false;
-  if (!isValidCheckDigits(trimmed)) return false;
+  const format = checkDigitFormat(trimmed, series);
+  if (!format) return false;
   const type = idNumberType(trimmed);
   if (type === IDNumberType.FHNumber) return true;
   if (type === IDNumberType.DNumber) {
     // Check the calendar independently of the century, allowing 29 February 00.
     return calendarDate(normalizeDNumber(trimmed), '20') !== undefined;
+  }
+  if (format === '2032') {
+    return calendarDate(trimmed, '20') !== undefined;
   }
   return possibleAgesOfPersonWithIdNumber(trimmed).length > 0;
 }
@@ -191,8 +200,9 @@ export function validateNorwegianIdNumber(idNumber: string): boolean {
  */
 export function possibleAgesOfPersonWithIdNumber(
   elevenDigits: string,
+  series?: '2032',
 ): number[] {
-  const possibleAge = possibleAgeOfPersonWithIdNumber(elevenDigits);
+  const possibleAge = possibleAgeOfPersonWithIdNumber(elevenDigits, series);
   return possibleAge == null ? [] : [possibleAge];
 }
 
@@ -203,8 +213,9 @@ export function possibleAgesOfPersonWithIdNumber(
  */
 export function possibleAgeOfPersonWithIdNumber(
   elevenDigits: string,
+  series?: '2032',
 ): number | undefined {
-  const birthDate = possibleBirthDateOfIdNumber(elevenDigits);
+  const birthDate = possibleBirthDateOfIdNumber(elevenDigits, series);
   if (birthDate == null) {
     return undefined;
   }
@@ -216,8 +227,14 @@ export function possibleAgeOfPersonWithIdNumber(
  * Check if idNumber contains birth date
  * @param elevenDigits idNumber
  */
-export function idNumberContainsBirthDate(elevenDigits: string): boolean {
-  return idNumberType(elevenDigits) !== IDNumberType.FHNumber;
+export function idNumberContainsBirthDate(
+  elevenDigits: string,
+  series?: '2032',
+): boolean {
+  return (
+    idNumberType(elevenDigits) !== IDNumberType.FHNumber &&
+    checkDigitFormat(elevenDigits, series) !== '2032'
+  );
 }
 
 /**
@@ -226,8 +243,13 @@ export function idNumberContainsBirthDate(elevenDigits: string): boolean {
  */
 export function possibleBirthDateOfIdNumber(
   elevenDigits: string,
+  series?: '2032',
 ): Date | undefined {
-  if (elevenDigits.length !== 11) return undefined;
+  if (
+    elevenDigits.length !== 11 ||
+    !idNumberContainsBirthDate(elevenDigits, series)
+  )
+    return undefined;
   const type = idNumberType(elevenDigits);
   switch (type) {
     case IDNumberType.BirthNumber:
@@ -358,30 +380,27 @@ function calendarDate(
  * @private
  */
 export function isValidCheckDigits(elevenDigits: string): boolean {
-  const staticSequenceFirstCheckDigit = [3, 7, 6, 1, 8, 9, 4, 5, 2, 1];
-  const staticSequenceSecondCheckDigit = [5, 4, 3, 2, 7, 6, 5, 4, 3, 2, 1];
-
-  const elevenDigitsArray = elevenDigits.split('').map(Number);
-
-  return (
-    isValidCheckDigit(staticSequenceFirstCheckDigit, elevenDigitsArray) &&
-    isValidCheckDigit(staticSequenceSecondCheckDigit, elevenDigitsArray)
-  );
+  return checkDigitFormat(elevenDigits) !== undefined;
 }
 
-/**
- * @private
- */
-function isValidCheckDigit(
-  staticSequence: number[],
-  elevenDigits: number[],
-): boolean {
-  const productSum = staticSequence.reduce(
-    (acc, value, index) => acc + value * elevenDigits[index],
-    0,
-  );
-
-  return productSum % 11 === 0;
+// https://skatteetaten.github.io/folkeregisteret-api-dokumentasjon/nytt-fodselsnummer-fra-2032/
+function checkDigitFormat(
+  value: string,
+  series?: '2032',
+): 'legacy' | '2032' | undefined {
+  if (!/^\d{11}$/.test(value)) return undefined;
+  const digits = value.split('').map(Number);
+  const remainder = (weights: number[]) =>
+    weights.reduce((sum, weight, i) => sum + weight * digits[i], 0) % 11;
+  if (remainder([5, 4, 3, 2, 7, 6, 5, 4, 3, 2, 1]) !== 0) return undefined;
+  const first = remainder([3, 7, 6, 1, 8, 9, 4, 5, 2, 1]);
+  if (first > 3) return undefined;
+  const type = idNumberType(value);
+  if (type === IDNumberType.HNumber || type === IDNumberType.FHNumber) {
+    return first === 0 ? 'legacy' : undefined;
+  }
+  // Both series allow zero. Preserve legacy behaviour unless issuance is known.
+  return first === 0 && series !== '2032' ? 'legacy' : '2032';
 }
 
 /**
@@ -389,10 +408,16 @@ function isValidCheckDigit(
  * information is available.
  * @param elevenDigits ID number
  */
-export function getGender(elevenDigits: string): Gender | undefined {
+export function getGender(
+  elevenDigits: string,
+  series?: '2032',
+): Gender | undefined {
   if (elevenDigits.length != 11) {
     return undefined;
-  } else if (idNumberType(elevenDigits) == IDNumberType.FHNumber) {
+  } else if (
+    checkDigitFormat(elevenDigits, series) === '2032' ||
+    idNumberType(elevenDigits) === IDNumberType.FHNumber
+  ) {
     return undefined;
   }
 

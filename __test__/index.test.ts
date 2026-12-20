@@ -11,6 +11,9 @@ import {
   Gender,
   NorwegianId,
   isValidCheckDigits,
+  idNumberContainsBirthDate,
+  possibleAgesOfPersonWithIdNumber,
+  possibleBirthDateOfIdNumber,
 } from '../src/index';
 
 describe('Norwegian ID number validation', () => {
@@ -245,5 +248,54 @@ describe('does not care about current users timezone', () => {
     for (const number of validNumbers['01-01-1901'].women) {
       expect(validateNorwegianIdNumber(number)).toBeTruthy();
     }
+  });
+});
+
+describe('2032 birth and D numbers', () => {
+  it.each(['01019912376', '01019912384', '01019912392', '41019912378'])(
+    'accepts %s without inferring personal information',
+    (value) => {
+      const id = NorwegianId(value);
+      expect(id.isValid()).toBe(true);
+      expect(id.isDNumber()).toBe(value.startsWith('4'));
+      expect(id.isBirthNumber()).toBe(value.startsWith('0'));
+      expect(id.isMale()).toBe(false);
+      expect(id.isFemale()).toBe(false);
+      expect(id.birthDate()).toBeUndefined();
+      expect(id.age()).toBeUndefined();
+      expect(getGender(value)).toBeUndefined();
+      expect(idNumberContainsBirthDate(value)).toBe(false);
+      expect(possibleAgesOfPersonWithIdNumber(value)).toEqual([]);
+    },
+  );
+
+  it('allows known 2032 assignments with a zero first remainder', () => {
+    const value = '01019912368';
+    expect(NorwegianId(value).isMale()).toBe(true);
+    const id = NorwegianId(value, '2032');
+    expect(id.isBirthNumber()).toBe(true);
+    expect(id.isMale()).toBe(false);
+    expect(id.birthDate()).toBeUndefined();
+    expect(id.age()).toBeUndefined();
+    expect(getGender(value, '2032')).toBeUndefined();
+    expect(possibleBirthDateOfIdNumber(value, '2032')).toBeUndefined();
+    expect(validateNorwegianIdNumber('41019912351', '2032')).toBe(true);
+  });
+
+  it('checks calendar dates without inferring a century', () => {
+    expect(validateNorwegianIdNumber('29020012399')).toBe(true);
+    expect(validateNorwegianIdNumber('24088951502')).toBe(true);
+    expect(validateNorwegianIdNumber('69029912394')).toBe(false);
+    expect(validateNorwegianIdNumber('31049912369')).toBe(false);
+  });
+
+  it.each([
+    '41019912394', // first remainder 4
+    '01019912377', // wrong second check digit
+    '01415612393', // H number
+    '81234567810', // FH number
+  ])('rejects %s', (value) => {
+    expect(isValidCheckDigits(value)).toBe(false);
+    expect(validateNorwegianIdNumber(value, '2032')).toBe(false);
   });
 });

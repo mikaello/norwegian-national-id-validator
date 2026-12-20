@@ -65,14 +65,14 @@ declare export var Gender: {|
  * @param idNumber social security number
  * @returns `true` for valid, and `false` for invalid ID-number.
  */
-declare export function validateNorwegianIdNumber(idNumber: string): boolean;
+declare export function validateNorwegianIdNumber(idNumber: string, series?: '2032'): boolean;
 
 /**
  * Find possible age of person based of IDNumber
  * @param elevenDigits Identification number
  */
 declare export function possibleAgesOfPersonWithIdNumber(
-  elevenDigits: string
+  elevenDigits: string, series?: '2032'
 ): number[];
 
 /**
@@ -81,7 +81,7 @@ declare export function possibleAgesOfPersonWithIdNumber(
  * @param elevenDigits Identification number
  */
 declare export function possibleAgeOfPersonWithIdNumber(
-  elevenDigits: string
+  elevenDigits: string, series?: '2032'
 ): number | void;
 
 /**
@@ -89,14 +89,14 @@ declare export function possibleAgeOfPersonWithIdNumber(
  * @param elevenDigits idNumber
  */
 declare export function idNumberContainsBirthDate(
-  elevenDigits: string
+  elevenDigits: string, series?: '2032'
 ): boolean;
 
 /**
  * Get possible birth date from IdNumber
  * @param elevenDigits IdNumber
  */
-declare function possibleBirthDateOfIdNumber(elevenDigits: string): Date | void;
+declare function possibleBirthDateOfIdNumber(elevenDigits: string, series?: '2032'): Date | void;
 
 /**
  * Get the ID number kind/type. This function does not validate, so
@@ -144,17 +144,9 @@ declare function getBirthDate(elevenDigitsWithDDMMYY: string): Date | void;
 declare function isValidCheckDigits(elevenDigits: string): boolean;
 
 /**
- * @private
- */
-declare function isValidCheckDigit(
-  staticSequence: number[],
-  elevenDigits: number[]
-): boolean;
-
-/**
  * Returns the gender based of id number
  * @param elevenDigits id number
  */
 declare export function getGender(
-  elevenDigits: string
+  elevenDigits: string, series?: '2032'
 ): $Values<typeof Gender> | void;
