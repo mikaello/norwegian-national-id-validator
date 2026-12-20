@@ -178,7 +178,11 @@ export function validateNorwegianIdNumber(idNumber: string): boolean {
   if (!isValidCheckDigits(trimmed)) return false;
   const type = idNumberType(trimmed);
   if (type === IDNumberType.FHNumber) return true;
-  else return possibleAgesOfPersonWithIdNumber(trimmed).length > 0;
+  if (type === IDNumberType.DNumber) {
+    // Check the calendar independently of the century, allowing 29 February 00.
+    return calendarDate(normalizeDNumber(trimmed), '20') !== undefined;
+  }
+  return possibleAgesOfPersonWithIdNumber(trimmed).length > 0;
 }
 
 /**
@@ -279,16 +283,23 @@ function possibleBirthDateOfHNumber(elevenDigits: string): Date | undefined {
   );
 }
 
+/** Subtracts 40 from the day in a D-number. */
+function normalizeDNumber(elevenDigits: string): string {
+  const correctedFirstDigit = (parseInt(elevenDigits[0]) - 4).toString();
+  return correctedFirstDigit + elevenDigits.slice(1, 11);
+}
+
 /**
  * Get possible birth date from DNumber
  * @param elevenDigits DNumber
+ * @see https://skatteetaten.github.io/folkeregisteret-api-dokumentasjon/utvidelse-av-d-nummerserien/
  */
 function possibleBirthDateOfDNumber(elevenDigits: string): Date | undefined {
-  const correctedFirstDigit = (parseInt(elevenDigits[0]) - 4).toString();
-  return getBirthDate(
-    correctedFirstDigit + elevenDigits.slice(1, 11),
+  const date = getBirthDate(
+    normalizeDNumber(elevenDigits),
     IDNumberType.DNumber,
   );
+  return date && date.getTime() <= Date.now() ? date : undefined;
 }
 
 /**
@@ -298,19 +309,19 @@ function getBirthDate(
   elevenDigitsWithDDMMYY: string,
   idNumberType: IDNumberType,
 ): Date | undefined {
-  const DD = elevenDigitsWithDDMMYY.slice(0, 2);
-  const MM = elevenDigitsWithDDMMYY.slice(2, 4);
   const YY = elevenDigitsWithDDMMYY.slice(4, 6);
   const YY_int = parseInt(YY);
   const ageGroupNumber = parseInt(elevenDigitsWithDDMMYY.slice(6, 9));
 
   let centuryPrefix = '20';
   if (idNumberType === IDNumberType.DNumber) {
-    // If centuryPrefix 20 creates a date in the future, the century prefix is 19
-    if (
-      new Date(['20' + YY, MM, DD].join('-') + 'T00:00:00').getTime() >
-      Date.now()
-    ) {
+    if (YY_int < 40) {
+      centuryPrefix = ageGroupNumber < 200 ? '19' : '20';
+    } else if (ageGroupNumber >= 500 && ageGroupNumber < 600) {
+      // Skatteetaten's table starts at 1858, though the introduction says 1859.
+      if (YY_int < 58) return undefined;
+      centuryPrefix = '18';
+    } else {
       centuryPrefix = '19';
     }
   } else if (ageGroupNumber >= 0 && ageGroupNumber < 500) {
@@ -321,6 +332,17 @@ function getBirthDate(
     centuryPrefix = '19';
   }
 
+  return calendarDate(elevenDigitsWithDDMMYY, centuryPrefix);
+}
+
+/** Returns the date for the given century, or undefined if invalid. */
+function calendarDate(
+  elevenDigitsWithDDMMYY: string,
+  centuryPrefix: string,
+): Date | undefined {
+  const DD = elevenDigitsWithDDMMYY.slice(0, 2);
+  const MM = elevenDigitsWithDDMMYY.slice(2, 4);
+  const YY = elevenDigitsWithDDMMYY.slice(4, 6);
   const fullYear = `${centuryPrefix}${YY}`;
   const isoStr = [fullYear, MM, DD].join('-') + 'T00:00:00';
   const birthDate = new Date(isoStr);

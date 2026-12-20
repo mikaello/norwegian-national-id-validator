@@ -54,6 +54,11 @@ console.log(validation.birthDate());
 // => Thu Feb 29 1996 [...]
 ```
 
+For D-numbers, `birthDate()` and `age()` are estimates based on
+[Skatteetaten’s allocation table](https://skatteetaten.github.io/folkeregisteret-api-dokumentasjon/utvidelse-av-d-nummerserien/).
+A valid D-number can fall outside the table. In that case both methods return
+`undefined`. Validation checks the calendar date and check digits independently.
+
 ### Functional API
 
 #### validateNorwegianIdNumber(value)
