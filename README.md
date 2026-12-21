@@ -111,15 +111,6 @@ To run the tests for this module:
 npm test
 ```
 
-## Other relevant projects
-
-- [Censorbot by Vipps](https://github.com/vippsas/vipps-developers/tree/master/housekeeping/censorbot):
-  Censorbot looks for patterns in numbers containing 11 digits posted in Slack, using this package.
-- [ng-input-validators](https://github.com/hansamaligamage/ng-input-validations/tree/master/input-validations):
-  Code samples for Angular.
-- [cobraz/norwegian-ssn-graphql-scalar](https://github.com/cobraz/norwegian-ssn-graphql-scalar):
-  Custom GraphQL scalar type that utilizes this library.
-
 ## License
 
 [MIT](LICENSE)
